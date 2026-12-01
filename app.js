@@ -1,0 +1,234 @@
+const apiKeyInput = document.getElementById("api-key");
+const saveKeyBtn = document.getElementById("save-key-btn");
+const dropZone = document.getElementById("drop-zone");
+const imageInput = document.getElementById("image-input");
+const previewContainer = document.getElementById("preview-container");
+const imagePreview = document.getElementById("image-preview");
+const generateBtn = document.getElementById("generate-btn");
+const resetBtn = document.getElementById("reset-btn");
+const loader = document.getElementById("loader");
+const flashcardSection = document.getElementById("flashcard-section");
+const canvas = document.getElementById("flashcard-canvas");
+const downloadBtn = document.getElementById("download-btn");
+
+let base64Image = "";
+let imageMimeType = "";
+let loadedImageObj = null;
+
+// Load saved API key on startup
+apiKeyInput.value = localStorage.getItem("gemini_api_key") || "";
+
+saveKeyBtn.addEventListener("click", () => {
+  localStorage.setItem("gemini_api_key", apiKeyInput.value.trim());
+  alert("API key saved locally in your browser.");
+});
+
+// File Selection & Drag-and-Drop
+dropZone.addEventListener("click", () => imageInput.click());
+
+dropZone.addEventListener("dragover", (e) => {
+  e.preventDefault();
+  dropZone.style.borderColor = "#5bc0be";
+});
+
+dropZone.addEventListener("dragleave", () => {
+  dropZone.style.borderColor = "#3a506b";
+});
+
+dropZone.addEventListener("drop", (e) => {
+  e.preventDefault();
+  if (e.dataTransfer.files.length) {
+    handleFile(e.dataTransfer.files[0]);
+  }
+});
+
+imageInput.addEventListener("change", (e) => {
+  if (e.target.files.length) {
+    handleFile(e.target.files[0]);
+  }
+});
+
+function handleFile(file) {
+  if (!file.type.startsWith("image/")) {
+    alert("Please upload a valid image file.");
+    return;
+  }
+
+  imageMimeType = file.type;
+  const reader = new FileReader();
+
+  reader.onload = () => {
+    imagePreview.src = reader.result;
+    base64Image = reader.result.split(",")[1];
+
+    // Preload Image object for canvas drawing
+    const img = new Image();
+    img.onload = () => {
+      loadedImageObj = img;
+    };
+    img.src = reader.result;
+
+    dropZone.classList.add("hidden");
+    previewContainer.classList.remove("hidden");
+    flashcardSection.classList.add("hidden");
+  };
+
+  reader.readAsDataURL(file);
+}
+
+// Reset UI
+resetBtn.addEventListener("click", () => {
+  base64Image = "";
+  loadedImageObj = null;
+  imageInput.value = "";
+  previewContainer.classList.add("hidden");
+  flashcardSection.classList.add("hidden");
+  dropZone.classList.remove("hidden");
+});
+
+// Call Gemini Multimodal API
+generateBtn.addEventListener("click", async () => {
+  const apiKey = apiKeyInput.value.trim();
+  if (!apiKey) {
+    alert("Please enter your Gemini API key first.");
+    return;
+  }
+
+  loader.classList.remove("hidden");
+  flashcardSection.classList.add("hidden");
+
+  const prompt = `Analyze this image and generate a concise visual flashcard caption to be overlaid directly onto the picture.
+Return ONLY valid JSON with two keys:
+"title": A crisp 2-to-5 word subject heading.
+"narration": A clear, informative 2-to-3 sentence quick-reference summary explaining what is pictured and its key takeaway.`;
+
+  try {
+    const response = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          contents: [
+            {
+              parts: [
+                { text: prompt },
+                {
+                  inline_data: {
+                    mime_type: imageMimeType,
+                    data: base64Image
+                  }
+                }
+              ]
+            }
+          ],
+          generationConfig: {
+            response_mime_type: "application/json"
+          }
+        })
+      }
+    );
+
+    const data = await response.json();
+    if (!response.ok) {
+      throw new Error(data.error?.message || "API request failed");
+    }
+
+    const rawText = data.candidates[0].content.parts[0].text;
+    const cardData = JSON.parse(rawText);
+
+    renderOverlayOnImage(loadedImageObj, cardData.title, cardData.narration);
+
+    loader.classList.add("hidden");
+    flashcardSection.classList.remove("hidden");
+  } catch (err) {
+    loader.classList.add("hidden");
+    alert(`Error: ${err.message}`);
+  }
+});
+
+// Composite image + narrated text overlay on HTML5 Canvas
+function renderOverlayOnImage(img, title, narration) {
+  const ctx = canvas.getContext("2d");
+
+  // Normalize canvas width so text scales consistently across small and large photos
+  const targetWidth = Math.max(img.width, 800);
+  const scale = targetWidth / img.width;
+  const targetHeight = img.height * scale;
+
+  canvas.width = targetWidth;
+  canvas.height = targetHeight;
+
+  // 1. Draw the user's original picture
+  ctx.drawImage(img, 0, 0, targetWidth, targetHeight);
+
+  // 2. Calculate responsive font sizes and wrap narration lines
+  const padding = Math.round(targetWidth * 0.04);
+  const titleSize = Math.round(targetWidth * 0.036);
+  const bodySize = Math.round(targetWidth * 0.024);
+  const lineHeight = Math.round(bodySize * 1.4);
+  const maxTextWidth = targetWidth - padding * 2;
+
+  ctx.font = `400 ${bodySize}px system-ui, -apple-system, sans-serif`;
+  const wrappedLines = wrapText(ctx, narration, maxTextWidth);
+
+  const overlayHeight =
+    padding * 1.6 + titleSize + 12 + wrappedLines.length * lineHeight;
+  const overlayY = targetHeight - overlayHeight;
+
+  // 3. Draw dark-blue translucent backdrop over the bottom of the image
+  const gradient = ctx.createLinearGradient(0, overlayY - 30, 0, targetHeight);
+  gradient.addColorStop(0, "rgba(11, 19, 43, 0)");
+  gradient.addColorStop(0.2, "rgba(11, 19, 43, 0.88)");
+  gradient.addColorStop(1, "rgba(11, 19, 43, 0.96)");
+  ctx.fillStyle = gradient;
+  ctx.fillRect(0, overlayY - 30, targetWidth, overlayHeight + 30);
+
+  // Accent bar on the left edge of the text block
+  ctx.fillStyle = "#5bc0be";
+  ctx.fillRect(padding, overlayY + padding * 0.5, 5, overlayHeight - padding);
+
+  // 4. Draw Title
+  const textX = padding + 18;
+  let cursorY = overlayY + padding * 0.5 + titleSize;
+  ctx.font = `700 ${titleSize}px system-ui, -apple-system, sans-serif`;
+  ctx.fillStyle = "#5bc0be";
+  ctx.fillText(title, textX, cursorY);
+
+  // 5. Draw Overlaid Narration Text
+  cursorY += lineHeight + 4;
+  ctx.font = `400 ${bodySize}px system-ui, -apple-system, sans-serif`;
+  ctx.fillStyle = "#ffffff";
+
+  wrappedLines.forEach((line) => {
+    ctx.fillText(line, textX, cursorY);
+    cursorY += lineHeight;
+  });
+}
+
+// Helper to wrap text cleanly inside the canvas width
+function wrapText(ctx, text, maxWidth) {
+  const words = text.split(" ");
+  const lines = [];
+  let currentLine = "";
+
+  for (const word of words) {
+    const testLine = currentLine ? `${currentLine} ${word}` : word;
+    if (ctx.measureText(testLine).width > maxWidth - 20 && currentLine) {
+      lines.push(currentLine);
+      currentLine = word;
+    } else {
+      currentLine = testLine;
+    }
+  }
+  if (currentLine) lines.push(currentLine);
+  return lines;
+}
+
+// Download the final annotated picture as a PNG
+downloadBtn.addEventListener("click", () => {
+  const link = document.createElement("a");
+  link.download = "snapcard-flashcard.png";
+  link.href = canvas.toDataURL("image/png");
+  link.click();
+});
