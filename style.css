@@ -1,0 +1,194 @@
+:root {
+  --bg-main: #0b132b;
+  --bg-card: #1c2541;
+  --bg-accent: #3a506b;
+  --text-main: #ffffff;
+  --text-muted: #cbd5e1;
+  --highlight: #5bc0be;
+  --border-color: #2c3e50;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+  background-color: var(--bg-main);
+  color: var(--text-main);
+  line-height: 1.6;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+.site-header {
+  text-align: center;
+  padding: 2.5rem 1rem 1.5rem;
+  border-bottom: 1px solid var(--border-color);
+}
+
+.site-header h1 {
+  font-size: 2rem;
+  letter-spacing: 0.5px;
+  color: var(--highlight);
+}
+
+.subtitle {
+  color: var(--text-muted);
+  margin-top: 0.4rem;
+}
+
+.container {
+  width: 100%;
+  max-width: 760px;
+  margin: 2rem auto;
+  padding: 0 1rem;
+  flex: 1;
+}
+
+.card {
+  background-color: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: 10px;
+  padding: 1.5rem;
+  margin-bottom: 1.5rem;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.25);
+}
+
+/* API Key Bar */
+.api-bar {
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.api-bar input {
+  flex: 1;
+  min-width: 200px;
+  padding: 0.6rem 0.8rem;
+  border-radius: 6px;
+  border: 1px solid var(--bg-accent);
+  background-color: var(--bg-main);
+  color: var(--text-main);
+}
+
+/* Upload Drop Zone */
+.drop-zone {
+  border: 2px dashed var(--bg-accent);
+  border-radius: 8px;
+  padding: 2.5rem 1rem;
+  text-align: center;
+  cursor: pointer;
+  transition: border-color 0.2s, background-color 0.2s;
+}
+
+.drop-zone:hover {
+  border-color: var(--highlight);
+  background-color: rgba(91, 192, 190, 0.05);
+}
+
+.drop-zone span {
+  color: var(--highlight);
+  font-weight: 600;
+  text-decoration: underline;
+}
+
+.preview-container {
+  text-align: center;
+}
+
+.preview-container img {
+  max-width: 100%;
+  max-height: 320px;
+  border-radius: 8px;
+  border: 1px solid var(--bg-accent);
+  margin-bottom: 1rem;
+  object-fit: contain;
+}
+
+.action-row {
+  display: flex;
+  justify-content: center;
+  gap: 1rem;
+}
+
+/* Buttons */
+.btn {
+  padding: 0.65rem 1.25rem;
+  border: none;
+  border-radius: 6px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: opacity 0.2s;
+}
+
+.btn:hover {
+  opacity: 0.9;
+}
+
+.btn.primary {
+  background-color: var(--highlight);
+  color: #0b132b;
+}
+
+.btn.secondary {
+  background-color: var(--bg-accent);
+  color: var(--text-main);
+}
+
+/* Flashcard Output */
+.flashcard {
+  border-left: 5px solid var(--highlight);
+}
+
+.flashcard-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 1rem;
+}
+
+.badge {
+  background-color: var(--bg-main);
+  color: var(--highlight);
+  padding: 0.25rem 0.65rem;
+  border-radius: 4px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.canvas-wrapper {
+  text-align: center;
+}
+
+#flashcard-canvas {
+  max-width: 100%;
+  height: auto;
+  border-radius: 8px;
+  border: 1px solid var(--bg-accent);
+}
+
+.loader {
+  text-align: center;
+  padding: 1rem;
+  color: var(--highlight);
+  font-weight: 600;
+}
+
+.hidden {
+  display: none;
+}
+
+.site-footer {
+  text-align: center;
+  padding: 1.5rem;
+  color: var(--text-muted);
+  font-size: 0.85rem;
+  border-top: 1px solid var(--border-color);
+}
