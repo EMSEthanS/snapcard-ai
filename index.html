@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SnapCard AI — Visual Flashcard Generator</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header class="site-header">
+    <h1>SnapCard AI</h1>
+    <p class="subtitle">Upload a picture to overlay a quick-reference visual narration.</p>
+  </header>
+
+  <main class="container">
+    <!-- API Key Bar -->
+    <section class="card api-bar">
+      <label for="api-key">Gemini API Key:</label>
+      <input type="password" id="api-key" placeholder="Paste your Google AI Studio key..." />
+      <button id="save-key-btn" class="btn secondary">Save Key</button>
+    </section>
+
+    <!-- Image Upload Zone -->
+    <section class="card upload-section">
+      <div id="drop-zone" class="drop-zone">
+        <p>Drag & drop a picture here, or <span>click to browse</span></p>
+        <input type="file" id="image-input" accept="image/*" hidden />
+      </div>
+
+      <div id="preview-container" class="preview-container hidden">
+        <img id="image-preview" alt="Uploaded preview" />
+        <div class="action-row">
+          <button id="generate-btn" class="btn primary">Create Flashcard</button>
+          <button id="reset-btn" class="btn secondary">Clear</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Loading Indicator -->
+    <div id="loader" class="loader hidden">Analyzing picture and overlaying narration...</div>
+
+    <!-- Visual Flashcard Output (Image + Overlaid Narration) -->
+    <section id="flashcard-section" class="card flashcard hidden">
+      <div class="flashcard-header">
+        <span class="badge">Annotated Flashcard</span>
+        <button id="download-btn" class="btn primary">Download Image</button>
+      </div>
+      <div class="canvas-wrapper">
+        <canvas id="flashcard-canvas"></canvas>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <p>Created by Ethan Stonecipher • Powered by Gemini Multimodal</p>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>
