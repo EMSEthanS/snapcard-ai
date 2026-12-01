@@ -15,6 +15,13 @@ let base64Image = "";
 let imageMimeType = "";
 let loadedImageObj = null;
 
+// Ordered list of multimodal models: if one hits a 503 high-demand spike, it automatically tries the next
+const MODEL_FALLBACK_CHAIN = [
+  "gemini-3.8-flash",
+  "gemini-3.8-flash-lite",
+  "gemini-3.0-flash"
+];
+
 // Load saved API key on startup
 apiKeyInput.value = localStorage.getItem("gemini_api_key") || "";
 
@@ -61,7 +68,6 @@ function handleFile(file) {
     imagePreview.src = reader.result;
     base64Image = reader.result.split(",")[1];
 
-    // Preload Image object for canvas drawing
     const img = new Image();
     img.onload = () => {
       loadedImageObj = img;
@@ -86,6 +92,67 @@ resetBtn.addEventListener("click", () => {
   dropZone.classList.remove("hidden");
 });
 
+// Helper: Fetch with automatic retry + model fallback on 503/429 overload
+async function generateWithFallback(apiKey, prompt) {
+  let lastError = "All models are currently busy.";
+
+  for (const model of MODEL_FALLBACK_CHAIN) {
+    // Try each model up to 2 times before switching to the next model
+    for (let attempt = 1; attempt <= 2; attempt++) {
+      loader.textContent = `Analyzing picture (${model}, attempt ${attempt})...`;
+
+      try {
+        const response = await fetch(
+          `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`,
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              contents: [
+                {
+                  parts: [
+                    { text: prompt },
+                    {
+                      inline_data: {
+                        mime_type: imageMimeType,
+                        data: base64Image
+                      }
+                    }
+                  ]
+                }
+              ],
+              generationConfig: {
+                response_mime_type: "application/json"
+              }
+            })
+          }
+        );
+
+        const data = await response.json();
+
+        if (response.ok) {
+          return data.candidates[0].content.parts[0].text;
+        }
+
+        lastError = data.error?.message || `HTTP ${response.status}`;
+
+        // If the error is NOT a temporary overload (e.g., invalid API key), stop immediately
+        if (response.status === 400 || response.status === 401 || response.status === 403) {
+          throw new Error(lastError);
+        }
+
+        // Wait 1.5 seconds before retrying a 503/429 overload
+        await new Promise((res) => setTimeout(res, 1500));
+      } catch (err) {
+        if (err.message.includes("API key")) throw err;
+        lastError = err.message;
+      }
+    }
+  }
+
+  throw new Error(lastError);
+}
+
 // Call Gemini Multimodal API
 generateBtn.addEventListener("click", async () => {
   const apiKey = apiKeyInput.value.trim();
@@ -103,38 +170,7 @@ Return ONLY valid JSON with two keys:
 "narration": A clear, informative 2-to-3 sentence quick-reference summary explaining what is pictured and its key takeaway.`;
 
   try {
-    const response = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent?key=${apiKey}`,
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          contents: [
-            {
-              parts: [
-                { text: prompt },
-                {
-                  inline_data: {
-                    mime_type: imageMimeType,
-                    data: base64Image
-                  }
-                }
-              ]
-            }
-          ],
-          generationConfig: {
-            response_mime_type: "application/json"
-          }
-        })
-      }
-    );
-
-    const data = await response.json();
-    if (!response.ok) {
-      throw new Error(data.error?.message || "API request failed");
-    }
-
-    const rawText = data.candidates[0].content.parts[0].text;
+    const rawText = await generateWithFallback(apiKey, prompt);
     const cardData = JSON.parse(rawText);
 
     renderOverlayOnImage(loadedImageObj, cardData.title, cardData.narration);
@@ -151,7 +187,6 @@ Return ONLY valid JSON with two keys:
 function renderOverlayOnImage(img, title, narration) {
   const ctx = canvas.getContext("2d");
 
-  // Normalize canvas width so text scales consistently across small and large photos
   const targetWidth = Math.max(img.width, 800);
   const scale = targetWidth / img.width;
   const targetHeight = img.height * scale;
@@ -159,10 +194,8 @@ function renderOverlayOnImage(img, title, narration) {
   canvas.width = targetWidth;
   canvas.height = targetHeight;
 
-  // 1. Draw the user's original picture
   ctx.drawImage(img, 0, 0, targetWidth, targetHeight);
 
-  // 2. Calculate responsive font sizes and wrap narration lines
   const padding = Math.round(targetWidth * 0.04);
   const titleSize = Math.round(targetWidth * 0.036);
   const bodySize = Math.round(targetWidth * 0.024);
@@ -176,7 +209,6 @@ function renderOverlayOnImage(img, title, narration) {
     padding * 1.6 + titleSize + 12 + wrappedLines.length * lineHeight;
   const overlayY = targetHeight - overlayHeight;
 
-  // 3. Draw dark-blue translucent backdrop over the bottom of the image
   const gradient = ctx.createLinearGradient(0, overlayY - 30, 0, targetHeight);
   gradient.addColorStop(0, "rgba(11, 19, 43, 0)");
   gradient.addColorStop(0.2, "rgba(11, 19, 43, 0.88)");
@@ -184,18 +216,15 @@ function renderOverlayOnImage(img, title, narration) {
   ctx.fillStyle = gradient;
   ctx.fillRect(0, overlayY - 30, targetWidth, overlayHeight + 30);
 
-  // Accent bar on the left edge of the text block
   ctx.fillStyle = "#5bc0be";
   ctx.fillRect(padding, overlayY + padding * 0.5, 5, overlayHeight - padding);
 
-  // 4. Draw Title
   const textX = padding + 18;
   let cursorY = overlayY + padding * 0.5 + titleSize;
   ctx.font = `700 ${titleSize}px system-ui, -apple-system, sans-serif`;
   ctx.fillStyle = "#5bc0be";
   ctx.fillText(title, textX, cursorY);
 
-  // 5. Draw Overlaid Narration Text
   cursorY += lineHeight + 4;
   ctx.font = `400 ${bodySize}px system-ui, -apple-system, sans-serif`;
   ctx.fillStyle = "#ffffff";
@@ -206,7 +235,6 @@ function renderOverlayOnImage(img, title, narration) {
   });
 }
 
-// Helper to wrap text cleanly inside the canvas width
 function wrapText(ctx, text, maxWidth) {
   const words = text.split(" ");
   const lines = [];
@@ -225,7 +253,6 @@ function wrapText(ctx, text, maxWidth) {
   return lines;
 }
 
-// Download the final annotated picture as a PNG
 downloadBtn.addEventListener("click", () => {
   const link = document.createElement("a");
   link.download = "snapcard-flashcard.png";
