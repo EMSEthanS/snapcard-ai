@@ -15,11 +15,11 @@ let base64Image = "";
 let imageMimeType = "";
 let loadedImageObj = null;
 
-// Ordered list of multimodal models: if one hits a 503 high-demand spike, it automatically tries the next
+// Ordered list of active multimodal models for v1beta generateContent
 const MODEL_FALLBACK_CHAIN = [
   "gemini-3.8-flash",
-  "gemini-3.8-flash-lite",
-  "gemini-3.0-flash"
+  "gemini-3.5-flash-lite",
+  "gemini-3.6-flash"
 ];
 
 // Load saved API key on startup
